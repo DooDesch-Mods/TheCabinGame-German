@@ -20,6 +20,7 @@ jobs:
       version: ${{ steps.notes.outputs.version }}
       notes_bbcode: ${{ steps.notes.outputs.notes_bbcode }}
       notes_plain: ${{ steps.notes.outputs.notes_plain }}
+      description: ${{ steps.notes.outputs.description }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,6 +59,12 @@ jobs:
                   delimiter = 'NOTES_' + uuid.uuid4().hex
                   body = Path(f'dist/release-notes.{suffix}').read_text(encoding='utf-8')
                   stream.write(f'{key}<<{delimiter}\n{body}\n{delimiter}\n')
+              # Nexus caps the file description at 255 characters; the full notes go to the changelog.
+              bullets = [line[2:].strip() for line in Path('dist/release-notes.txt').read_text(encoding='utf-8').splitlines() if line.startswith('- ')]
+              description = ' '.join(bullets) or f'Version {version}'
+              if len(description) > 255:
+                  description = description[:252].rstrip() + '...'
+              stream.write(f'description={description}\n')
       - uses: actions/upload-artifact@v4
         with:
           name: CabinGerman-release
@@ -105,7 +112,7 @@ jobs:
           filename: CabinGerman_${{ needs.build.outputs.version }}_nexus.zip
           version: ${{ needs.build.outputs.version }}
           display_name: CabinGerman ${{ needs.build.outputs.version }}
-          description: ${{ needs.build.outputs.notes_bbcode }}
+          description: ${{ needs.build.outputs.description }}
           changelog: ${{ needs.build.outputs.notes_plain }}
           category: main
           archive_existing_version: true
